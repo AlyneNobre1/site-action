@@ -97,23 +97,148 @@ navigation.addEventListener('click', (event) => {
   if (event.target.closest('a')) setMenu(false);
 });
 
+const catalogSection = document.querySelector('#equipamentos');
 const filterRow = document.querySelector('.filter-row');
 const productGrid = document.querySelector('.product-grid');
 const filterStatus = document.querySelector('#filter-status');
+const equipmentRange = document.querySelector('#equipment-range');
+const equipmentPagination = document.querySelector('#equipment-pagination');
+
+const EQUIPMENT_PAGE_SIZE = 5;
+let currentEquipmentFilter = 'all';
+let equipmentCurrentPage = 1;
+
+function getEquipmentPageTokens(current, total) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const tokens = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) tokens.push('...');
+  for (let p = start; p <= end; p += 1) tokens.push(p);
+  if (end < total - 1) tokens.push('...');
+  tokens.push(total);
+  return tokens;
+}
+
+function renderEquipmentPagination(totalItems, totalPages, startIdx, endIdx) {
+  if (equipmentRange) {
+    if (totalItems === 0) {
+      equipmentRange.textContent = 'Nenhum equipamento encontrado.';
+    } else if (totalItems <= EQUIPMENT_PAGE_SIZE) {
+      equipmentRange.textContent = totalItems === 1 ? '1 equipamento' : `${totalItems} equipamentos`;
+    } else {
+      equipmentRange.textContent = `Mostrando ${startIdx + 1}–${endIdx} de ${totalItems} equipamentos`;
+    }
+  }
+
+  if (!equipmentPagination) return;
+  equipmentPagination.replaceChildren();
+  if (totalPages <= 1) {
+    equipmentPagination.hidden = true;
+    return;
+  }
+
+  equipmentPagination.hidden = false;
+
+  const makeBtn = (label, targetPage, { disabled = false, current = false, ariaLabel = '' } = {}) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'page-btn';
+    btn.textContent = label;
+    btn.disabled = disabled;
+    if (current) btn.setAttribute('aria-current', 'page');
+    if (ariaLabel) btn.setAttribute('aria-label', ariaLabel);
+    if (!disabled && !current) {
+      btn.addEventListener('click', () => {
+        equipmentCurrentPage = targetPage;
+        applyEquipmentView({ scrollToTop: true });
+      });
+    }
+    return btn;
+  };
+
+  equipmentPagination.append(
+    makeBtn('← Anterior', equipmentCurrentPage - 1, {
+      disabled: equipmentCurrentPage <= 1,
+      ariaLabel: 'Página anterior'
+    })
+  );
+
+  getEquipmentPageTokens(equipmentCurrentPage, totalPages).forEach((token) => {
+    if (token === '...') {
+      const span = document.createElement('span');
+      span.className = 'page-ellipsis';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = '…';
+      equipmentPagination.append(span);
+      return;
+    }
+    equipmentPagination.append(
+      makeBtn(String(token), token, {
+        current: token === equipmentCurrentPage,
+        ariaLabel: `Página ${token}`
+      })
+    );
+  });
+
+  equipmentPagination.append(
+    makeBtn('Próxima →', equipmentCurrentPage + 1, {
+      disabled: equipmentCurrentPage >= totalPages,
+      ariaLabel: 'Próxima página'
+    })
+  );
+}
+
+function applyEquipmentView({ announce = false, scrollToTop = false } = {}) {
+  const products = [...productGrid.querySelectorAll('[data-product]')];
+  const matching = products.filter(
+    (product) => currentEquipmentFilter === 'all' || product.dataset.category === currentEquipmentFilter
+  );
+  const totalItems = matching.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / EQUIPMENT_PAGE_SIZE));
+  if (equipmentCurrentPage > totalPages) equipmentCurrentPage = totalPages;
+  if (equipmentCurrentPage < 1) equipmentCurrentPage = 1;
+
+  const startIdx = (equipmentCurrentPage - 1) * EQUIPMENT_PAGE_SIZE;
+  const endIdx = Math.min(startIdx + EQUIPMENT_PAGE_SIZE, totalItems);
+  const visibleSet = new Set(matching.slice(startIdx, endIdx));
+
+  products.forEach((product) => {
+    product.hidden = !visibleSet.has(product);
+  });
+
+  renderEquipmentPagination(totalItems, totalPages, startIdx, endIdx);
+
+  if (announce && filterStatus) {
+    if (totalItems === 0) {
+      filterStatus.textContent = 'Nenhum item exibido.';
+    } else if (totalPages > 1) {
+      filterStatus.textContent = `Mostrando ${startIdx + 1} a ${endIdx} de ${totalItems} itens (página ${equipmentCurrentPage} de ${totalPages}).`;
+    } else {
+      filterStatus.textContent = totalItems === 1 ? '1 item exibido.' : totalItems + ' itens exibidos.';
+    }
+  }
+
+  if (scrollToTop && catalogSection && typeof catalogSection.scrollIntoView === 'function') {
+    const reduceMotion = typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    catalogSection.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+}
 
 filterRow.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-filter]');
   if (!button) return;
   const filters = [...filterRow.querySelectorAll('button[data-filter]')];
-  const products = [...productGrid.querySelectorAll('[data-product]')];
   filters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-  const category = button.dataset.filter;
-  products.forEach((product) => {
-    product.hidden = category !== 'all' && product.dataset.category !== category;
-  });
-  const count = products.filter((product) => !product.hidden).length;
-  filterStatus.textContent = count === 1 ? '1 item exibido.' : count + ' itens exibidos.';
+  currentEquipmentFilter = button.dataset.filter || 'all';
+  equipmentCurrentPage = 1;
+  applyEquipmentView({ announce: true });
 });
+
+applyEquipmentView();
 
 const productDialog = document.querySelector('#product-dialog');
 const quoteDialog = document.querySelector('#quote-dialog');
@@ -662,6 +787,9 @@ window.ActionSite = {
       productGrid.append(article);
     });
 
+    currentEquipmentFilter = 'all';
+    equipmentCurrentPage = 1;
+    applyEquipmentView();
     filterStatus.textContent = '';
   },
 
