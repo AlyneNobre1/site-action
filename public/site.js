@@ -104,11 +104,14 @@ const filterStatus = document.querySelector('#filter-status');
 const equipmentRange = document.querySelector('#equipment-range');
 const equipmentPagination = document.querySelector('#equipment-pagination');
 
-const EQUIPMENT_PAGE_SIZE = 5;
+const PAGE_SIZE = 5;
+const EQUIPMENT_PAGE_SIZE = PAGE_SIZE;
 let currentEquipmentFilter = 'all';
 let equipmentCurrentPage = 1;
+let servicesCurrentPage = 1;
+let projectsCurrentPage = 1;
 
-function getEquipmentPageTokens(current, total) {
+function getPageTokens(current, total) {
   if (total <= 7) {
     return Array.from({ length: total }, (_, i) => i + 1);
   }
@@ -122,25 +125,50 @@ function getEquipmentPageTokens(current, total) {
   return tokens;
 }
 
-function renderEquipmentPagination(totalItems, totalPages, startIdx, endIdx) {
-  if (equipmentRange) {
+function scrollToSection(sectionEl) {
+  if (!sectionEl || typeof sectionEl.scrollIntoView !== 'function') return;
+  const reduceMotion = typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sectionEl.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
+function renderPaginationBar({
+  navEl,
+  rangeEl,
+  footerEl = null,
+  totalItems,
+  pageSize = PAGE_SIZE,
+  currentPage,
+  totalPages,
+  startIdx,
+  endIdx,
+  singular,
+  plural,
+  emptyText,
+  onPageChange
+}) {
+  if (rangeEl) {
     if (totalItems === 0) {
-      equipmentRange.textContent = 'Nenhum equipamento encontrado.';
-    } else if (totalItems <= EQUIPMENT_PAGE_SIZE) {
-      equipmentRange.textContent = totalItems === 1 ? '1 equipamento' : `${totalItems} equipamentos`;
+      rangeEl.textContent = emptyText;
+    } else if (totalItems <= pageSize) {
+      rangeEl.textContent = totalItems === 1 ? `1 ${singular}` : `${totalItems} ${plural}`;
     } else {
-      equipmentRange.textContent = `Mostrando ${startIdx + 1}–${endIdx} de ${totalItems} equipamentos`;
+      rangeEl.textContent = `Mostrando ${startIdx + 1}–${endIdx} de ${totalItems} ${plural}`;
     }
   }
 
-  if (!equipmentPagination) return;
-  equipmentPagination.replaceChildren();
+  if (footerEl) {
+    footerEl.hidden = totalPages <= 1;
+  }
+
+  if (!navEl) return;
+  navEl.replaceChildren();
   if (totalPages <= 1) {
-    equipmentPagination.hidden = true;
+    navEl.hidden = true;
     return;
   }
 
-  equipmentPagination.hidden = false;
+  navEl.hidden = false;
 
   const makeBtn = (label, targetPage, { disabled = false, current = false, ariaLabel = '' } = {}) => {
     const btn = document.createElement('button');
@@ -151,41 +179,38 @@ function renderEquipmentPagination(totalItems, totalPages, startIdx, endIdx) {
     if (current) btn.setAttribute('aria-current', 'page');
     if (ariaLabel) btn.setAttribute('aria-label', ariaLabel);
     if (!disabled && !current) {
-      btn.addEventListener('click', () => {
-        equipmentCurrentPage = targetPage;
-        applyEquipmentView({ scrollToTop: true });
-      });
+      btn.addEventListener('click', () => onPageChange(targetPage));
     }
     return btn;
   };
 
-  equipmentPagination.append(
-    makeBtn('← Anterior', equipmentCurrentPage - 1, {
-      disabled: equipmentCurrentPage <= 1,
+  navEl.append(
+    makeBtn('← Anterior', currentPage - 1, {
+      disabled: currentPage <= 1,
       ariaLabel: 'Página anterior'
     })
   );
 
-  getEquipmentPageTokens(equipmentCurrentPage, totalPages).forEach((token) => {
+  getPageTokens(currentPage, totalPages).forEach((token) => {
     if (token === '...') {
       const span = document.createElement('span');
       span.className = 'page-ellipsis';
       span.setAttribute('aria-hidden', 'true');
       span.textContent = '…';
-      equipmentPagination.append(span);
+      navEl.append(span);
       return;
     }
-    equipmentPagination.append(
+    navEl.append(
       makeBtn(String(token), token, {
-        current: token === equipmentCurrentPage,
+        current: token === currentPage,
         ariaLabel: `Página ${token}`
       })
     );
   });
 
-  equipmentPagination.append(
-    makeBtn('Próxima →', equipmentCurrentPage + 1, {
-      disabled: equipmentCurrentPage >= totalPages,
+  navEl.append(
+    makeBtn('Próxima →', currentPage + 1, {
+      disabled: currentPage >= totalPages,
       ariaLabel: 'Próxima página'
     })
   );
@@ -209,7 +234,23 @@ function applyEquipmentView({ announce = false, scrollToTop = false } = {}) {
     product.hidden = !visibleSet.has(product);
   });
 
-  renderEquipmentPagination(totalItems, totalPages, startIdx, endIdx);
+  renderPaginationBar({
+    navEl: equipmentPagination,
+    rangeEl: equipmentRange,
+    totalItems,
+    pageSize: EQUIPMENT_PAGE_SIZE,
+    currentPage: equipmentCurrentPage,
+    totalPages,
+    startIdx,
+    endIdx,
+    singular: 'equipamento',
+    plural: 'equipamentos',
+    emptyText: 'Nenhum equipamento encontrado.',
+    onPageChange: (targetPage) => {
+      equipmentCurrentPage = targetPage;
+      applyEquipmentView({ scrollToTop: true });
+    }
+  });
 
   if (announce && filterStatus) {
     if (totalItems === 0) {
@@ -221,11 +262,95 @@ function applyEquipmentView({ announce = false, scrollToTop = false } = {}) {
     }
   }
 
-  if (scrollToTop && catalogSection && typeof catalogSection.scrollIntoView === 'function') {
-    const reduceMotion = typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    catalogSection.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-  }
+  if (scrollToTop) scrollToSection(catalogSection);
+}
+
+const servicesSectionEl = document.querySelector('#servicos');
+const servicesFooterEl = document.querySelector('#services-footer');
+const servicesRangeEl = document.querySelector('#services-range');
+const servicesPaginationEl = document.querySelector('#services-pagination');
+
+function applyServicesView({ scrollToTop = false } = {}) {
+  const listEl = document.querySelector('.services-list');
+  if (!listEl) return;
+  const items = [...listEl.querySelectorAll('article')];
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (servicesCurrentPage > totalPages) servicesCurrentPage = totalPages;
+  if (servicesCurrentPage < 1) servicesCurrentPage = 1;
+
+  const startIdx = (servicesCurrentPage - 1) * PAGE_SIZE;
+  const endIdx = Math.min(startIdx + PAGE_SIZE, totalItems);
+  const visibleSet = new Set(items.slice(startIdx, endIdx));
+
+  items.forEach((article) => {
+    article.hidden = !visibleSet.has(article);
+  });
+
+  renderPaginationBar({
+    navEl: servicesPaginationEl,
+    rangeEl: servicesRangeEl,
+    footerEl: servicesFooterEl,
+    totalItems,
+    pageSize: PAGE_SIZE,
+    currentPage: servicesCurrentPage,
+    totalPages,
+    startIdx,
+    endIdx,
+    singular: 'serviço',
+    plural: 'serviços',
+    emptyText: 'Nenhum serviço encontrado.',
+    onPageChange: (targetPage) => {
+      servicesCurrentPage = targetPage;
+      applyServicesView({ scrollToTop: true });
+    }
+  });
+
+  if (scrollToTop) scrollToSection(servicesSectionEl);
+}
+
+const projectsSectionEl = document.querySelector('#projetos');
+const projectsFooterEl = document.querySelector('#projects-footer');
+const projectsRangeEl = document.querySelector('#projects-range');
+const projectsPaginationEl = document.querySelector('#projects-pagination');
+
+function applyProjectsView({ scrollToTop = false } = {}) {
+  const gridEl = document.querySelector('.project-grid');
+  if (!gridEl) return;
+  const items = [...gridEl.querySelectorAll('article')];
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (projectsCurrentPage > totalPages) projectsCurrentPage = totalPages;
+  if (projectsCurrentPage < 1) projectsCurrentPage = 1;
+
+  const startIdx = (projectsCurrentPage - 1) * PAGE_SIZE;
+  const endIdx = Math.min(startIdx + PAGE_SIZE, totalItems);
+  const visibleSet = new Set(items.slice(startIdx, endIdx));
+
+  items.forEach((article) => {
+    article.hidden = !visibleSet.has(article);
+  });
+
+  renderPaginationBar({
+    navEl: projectsPaginationEl,
+    rangeEl: projectsRangeEl,
+    footerEl: projectsFooterEl,
+    totalItems,
+    pageSize: PAGE_SIZE,
+    currentPage: projectsCurrentPage,
+    totalPages,
+    startIdx,
+    endIdx,
+    singular: 'projeto',
+    plural: 'projetos',
+    emptyText: 'Nenhum projeto encontrado.',
+    onPageChange: (targetPage) => {
+      projectsCurrentPage = targetPage;
+      applyProjectsView({ scrollToTop: true });
+    }
+  });
+
+  if (scrollToTop) scrollToSection(projectsSectionEl);
 }
 
 filterRow.addEventListener('click', (event) => {
@@ -239,6 +364,8 @@ filterRow.addEventListener('click', (event) => {
 });
 
 applyEquipmentView();
+applyServicesView();
+applyProjectsView();
 
 const productDialog = document.querySelector('#product-dialog');
 const quoteDialog = document.querySelector('#quote-dialog');
@@ -834,6 +961,8 @@ window.ActionSite = {
 
       servicesListEl.append(article);
     });
+    servicesCurrentPage = 1;
+    applyServicesView();
   },
 
   setProjects(items, categories) {
@@ -901,6 +1030,8 @@ window.ActionSite = {
 
       projectGridEl.append(article);
     });
+    projectsCurrentPage = 1;
+    applyProjectsView();
   }
 };
 

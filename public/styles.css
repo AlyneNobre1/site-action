@@ -162,19 +162,20 @@ textarea{resize:vertical}
 .project-trigger:focus-visible{outline-offset:-3px;outline-color:#ff7378}
 #equipamentos .product-image.is-empty{display:grid;place-items:center}
 #equipamentos .product-image-empty{font-family:ui-monospace,"Courier New",monospace;font-size:11px;font-weight:700;letter-spacing:.135em;color:var(--muted)}
-#equipamentos .catalog-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+#equipamentos .catalog-footer,.section-pagination-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
 #equipamentos .catalog-footer-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 #equipamentos .catalog-footer .image-note{margin-top:0}
-#equipamentos .catalog-range{font-family:ui-monospace,"Courier New",monospace;font-size:11px;color:#b8b2b3;letter-spacing:.04em}
-#equipamentos .catalog-pagination{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#equipamentos .page-btn{min-width:36px;height:36px;padding:0 11px;border:1px solid #3a3738;border-radius:4px;background:transparent;color:#d6d2d2;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,border-color .2s,color .2s}
-#equipamentos .page-btn:hover:not(:disabled){border-color:#e59799;color:#fff;background:#ffffff0a}
-#equipamentos .page-btn[aria-current="page"]{background:var(--red);border-color:var(--red);color:#130a0b}
-#equipamentos .page-btn:disabled{opacity:.38;cursor:not-allowed}
-#equipamentos .page-ellipsis{color:var(--muted);font-size:12px;padding:0 4px}
+.catalog-range{font-family:ui-monospace,"Courier New",monospace;font-size:11px;color:#b8b2b3;letter-spacing:.04em}
+.catalog-pagination{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.page-btn{min-width:36px;height:36px;padding:0 11px;border:1px solid #3a3738;border-radius:4px;background:transparent;color:#d6d2d2;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,border-color .2s,color .2s}
+.page-btn:hover:not(:disabled){border-color:#e59799;color:#fff;background:#ffffff0a}
+.page-btn[aria-current="page"]{background:var(--red);border-color:var(--red);color:#130a0b}
+.page-btn:disabled{opacity:.38;cursor:not-allowed}
+.page-ellipsis{color:var(--muted);font-size:12px;padding:0 4px}
+#servicos .section-pagination-footer{border-top:0;padding-top:0;margin-top:18px}
 @media(max-width:720px){
-  #equipamentos .catalog-footer{flex-direction:column;align-items:flex-start;gap:12px;margin-top:18px;padding-top:14px}
-  #equipamentos .catalog-pagination{width:100%}
+  #equipamentos .catalog-footer,.section-pagination-footer{flex-direction:column;align-items:flex-start;gap:12px;margin-top:18px;padding-top:14px}
+  .catalog-pagination{width:100%}
 }
 .quote-form .button:disabled{opacity:.65;cursor:wait}
 .quote-form-status{font-size:13px;line-height:1.45;color:#a9e5bb}
